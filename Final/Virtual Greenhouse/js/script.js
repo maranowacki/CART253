@@ -37,14 +37,21 @@ const OUTLINE_WEIGHT = 4;
 // Loaded images; an image stays null if its file is missing
 let images = {
   background: null,
-  plants: {},
+  plants: { seedlings: {}, growing: {}, mature: {} },
   tools: {}
 };
 
-// Every kind of plant in the game; "key" is also the image file name in assets/plants/mature/
+// The three growth stages: the name shown to the player, the image folder, and how big to draw the plant compared to fully grown
+const GROWTH_STAGES = [
+  { name: "Seedling", folder: "seedlings", sizeScale: 0.6 },
+  { name: "Growing", folder: "growing", sizeScale: 0.8 },
+  { name: "Mature", folder: "mature", sizeScale: 1 }
+];
+
+// Every kind of plant in the game; "key" is also the image file name in each assets/plants/ folder
 const plantDatabase = [
   { key: "monstera", name: "Monstera", type: "Tropical", wateringNeed: "Medium", cost: 40,
-    description: "A tropical plant with big split leaves. Likes bright, indirect light and drying out a little between waterings." },
+    description: "A tropical plant with big split leaves. Likes bright, indirect light and steady watering." },
   { key: "snake_plant", name: "Snake Plant", type: "Succulent", wateringNeed: "Low", cost: 30,
     description: "Tall, stiff leaves with yellow edges. Very hard to kill and happy to go weeks without water." },
   { key: "pothos", name: "Pothos", type: "Vine", wateringNeed: "Medium", cost: 25,
@@ -193,6 +200,28 @@ let feedback = { message: "", x: 0, y: 0, startTime: -1 };
 // How long a feedback message stays on screen, in milliseconds
 const FEEDBACK_DURATION = 1200;
 
+// Plants are updated once every UPDATE_INTERVAL milliseconds; lastUpdateTime is when the last update happened
+const UPDATE_INTERVAL = 1000;
+let lastUpdateTime = 0;
+
+// Water level each plant uses per update, based on its watering need
+const WATER_USE = { High: 0.6, Medium: 0.4, Low: 0.2 };
+
+// Below this water level a plant is thirsty and loses health
+const THIRSTY_LEVEL = 25;
+
+// Health lost per update while thirsty, and health regained per update while not
+const HEALTH_LOSS = 0.2;
+const HEALTH_GAIN = 0.1;
+
+// Below this health a plant is wilting, and stops growing
+const WILTING_HEALTH = 30;
+const MIN_HEALTH_TO_GROW = 50;
+
+// Growth progress gained per update (100 moves the plant to the next stage); fertilizer doubles it
+const GROWTH_RATE = 0.5;
+const FERTILIZER_MULTIPLIER = 2;
+
 
 // Asset Loading
 
@@ -206,13 +235,17 @@ async function loadImageOrNull(path) {
   }
 }
 
-// Loads the background, the image for every plant in the database and the image for every tool
+// Loads the background, every plant's image for each growth stage, and every tool's image
 async function loadAssets() {
   images.background = await loadImageOrNull("assets/backgrounds/greenhouse.png");
 
-  for (let i = 0; i < plantDatabase.length; i++) {
-    let key = plantDatabase[i].key;
-    images.plants[key] = await loadImageOrNull("assets/plants/mature/" + key + ".png");
+  for (let stage = 0; stage < GROWTH_STAGES.length; stage++) {
+    let folder = GROWTH_STAGES[stage].folder;
+
+    for (let i = 0; i < plantDatabase.length; i++) {
+      let key = plantDatabase[i].key;
+      images.plants[folder][key] = await loadImageOrNull("assets/plants/" + folder + "/" + key + ".png");
+    }
   }
 
   for (let i = 0; i < gardeningTools.length; i++) {
@@ -284,8 +317,10 @@ function giveStarterPlants() {
 
 // Draw Function
 
-// Redraws the whole game every frame: greenhouse, open menu, then sidebar on top
+// Updates the plants, then redraws the whole game every frame: greenhouse, open menu, then sidebar on top
 function draw() {
+  updatePlants();
+
   background(COLORS.oliveDark);
 
   push();
@@ -384,11 +419,32 @@ function drawPlacedPlants() {
       }
 
       drawPlant(ownedPlants[plantIndex], spot.x, spot.y, size.width, size.height);
+
+      if (getPlantStatus(ownedPlants[plantIndex]) !== "Healthy") {
+        drawCareBadge(spot);
+      }
     }
   }
 }
 
-// Draws a small label with the name, health and water level above a plant, if it's placed
+// Draws a small "!" badge beside a plant's pot to show it needs care
+function drawCareBadge(spot) {
+  let badgeX = spot.x + 30;
+  let badgeY = spot.y - 52;
+
+  stroke(COLORS.cream);
+  strokeWeight(3);
+  fill(COLORS.mustard);
+  ellipse(badgeX, badgeY, 24, 24);
+
+  noStroke();
+  fill(COLORS.oliveDark);
+  textAlign(CENTER, CENTER);
+  textSize(TEXT_SIZE_BODY);
+  text("!", badgeX, badgeY);
+}
+
+// Draws a small label with the name, status, health and water level above a plant, if it's placed
 function drawPlantLabel(plantIndex) {
   let plant = ownedPlants[plantIndex];
   let spot = getSpotById(plant.spotId);
@@ -413,18 +469,18 @@ function drawPlantLabel(plantIndex) {
   fill(COLORS.oliveDark);
   textAlign(CENTER, CENTER);
   textSize(TEXT_SIZE_SMALL);
-  text(data.name, spot.x, labelY + 15);
+  text(data.name + " (" + getPlantStatus(plant) + ")", spot.x, labelY + 15);
   fill(COLORS.olive);
-  text("Health " + plant.health + "%  |  Water " + plant.waterLevel + "%", spot.x, labelY + 32);
+  text("Health " + round(plant.health) + "%  |  Water " + round(plant.waterLevel) + "%", spot.x, labelY + 32);
 }
 
 // Draws the instruction at the top of the greenhouse while a plant is selected
 function drawPlacementHint() {
   let data = getPlantData(ownedPlants[selectedPlantIndex].plantKey);
-  let message = "Click an empty spot to move the " + data.name + ". Press escape to cancel.";
+  let message = "Click an empty spot to move the " + data.name + ". Press Escape to cancel.";
 
   if (ownedPlants[selectedPlantIndex].spotId === null) {
-    message = "Click an empty spot to place the " + data.name + ". Press escape to cancel.";
+    message = "Click an empty spot to place the " + data.name + ". Press Escape to cancel.";
   }
 
   drawHint(message);
@@ -433,7 +489,7 @@ function drawPlacementHint() {
 // Draws the instruction at the top of the greenhouse while a tool is in use
 function drawToolHint() {
   let tool = getToolData(selectedTool);
-  drawHint(tool.name + ": click a plant to use it. Click the tool again or press escape to put it away.");
+  drawHint(tool.name + ": click a plant to use it. Click the tool again or press Escape to put it away.");
 }
 
 // Draws a message in a rounded box at the top of the greenhouse
@@ -573,14 +629,18 @@ function drawMissingAsset(fileName, x, y, w, h) {
   text("Missing image:\n" + fileName, x + w / 2, y + h / 2);
 }
 
-// Draws an owned plant standing at (centerX, baseY), or a missing-image box if its picture didn't load
+// Draws an owned plant standing at (centerX, baseY) using the image for its growth stage, smaller while it's young,
+// or a missing-image box if its picture didn't load
 function drawPlant(plant, centerX, baseY, maxWidth, maxHeight) {
-  let img = images.plants[plant.plantKey];
+  let stage = GROWTH_STAGES[plant.growthStage];
+  let img = images.plants[stage.folder][plant.plantKey];
+  let stageWidth = maxWidth * stage.sizeScale;
+  let stageHeight = maxHeight * stage.sizeScale;
 
   if (img) {
-    drawImageGrounded(img, centerX, baseY, maxWidth, maxHeight);
+    drawImageGrounded(img, centerX, baseY, stageWidth, stageHeight);
   } else {
-    drawMissingAsset(plant.plantKey + ".png", centerX - maxWidth / 2, baseY - maxHeight, maxWidth, maxHeight);
+    drawMissingAsset(stage.folder + "/" + plant.plantKey + ".png", centerX - stageWidth / 2, baseY - stageHeight, stageWidth, stageHeight);
   }
 }
 
@@ -598,7 +658,7 @@ function getPlantData(plantKey) {
   return null;
 }
 
-// Adds a new plant to the collection; returns false if the collection is full
+// Adds a new seedling to the collection; returns false if the collection is full
 function addPlantToCollection(plantKey) {
   if (ownedPlants.length >= MAX_OWNED_PLANTS) {
     return false;
@@ -607,7 +667,8 @@ function addPlantToCollection(plantKey) {
   ownedPlants.push({
     id: nextPlantId,
     plantKey: plantKey,
-    growthStage: "Mature",
+    growthStage: 0,
+    growthProgress: 0,
     health: NEW_PLANT_HEALTH,
     waterLevel: NEW_PLANT_WATER,
     isFertilized: false,
@@ -737,7 +798,7 @@ function mistPlant(plant) {
 
   let oldHealth = plant.health;
   plant.health = min(100, plant.health + boost);
-  return "Health +" + (plant.health - oldHealth) + "%";
+  return "Health +" + round(plant.health - oldHealth) + "%";
 }
 
 // Takes the plant out of the greenhouse; it stays in the collection
@@ -748,7 +809,7 @@ function digUpPlant(plant) {
 
 // Marks a young plant as fertilized so it grows faster; fully grown plants don't need it
 function fertilizePlant(plant) {
-  if (plant.growthStage === "Mature") {
+  if (plant.growthStage === GROWTH_STAGES.length - 1) {
     return "Already fully grown";
   }
 
@@ -766,6 +827,86 @@ function showFeedback(message, x, y) {
   feedback.x = x;
   feedback.y = y;
   feedback.startTime = millis();
+}
+
+
+// Plant Growth and Health
+
+// Once every UPDATE_INTERVAL, updates the water, health and growth of every plant in the greenhouse;
+// plants in the collection are resting and don't change
+function updatePlants() {
+  if (millis() - lastUpdateTime < UPDATE_INTERVAL) {
+    return;
+  }
+
+  lastUpdateTime = millis();
+
+  for (let i = 0; i < ownedPlants.length; i++) {
+    if (ownedPlants[i].spotId !== null) {
+      updatePlantHealth(ownedPlants[i]);
+      updatePlantGrowth(ownedPlants[i]);
+    }
+  }
+}
+
+// Uses up some water, then loses health if the plant is thirsty or slowly recovers if it isn't
+function updatePlantHealth(plant) {
+  let data = getPlantData(plant.plantKey);
+  plant.waterLevel = max(0, plant.waterLevel - WATER_USE[data.wateringNeed]);
+
+  if (plant.waterLevel < THIRSTY_LEVEL) {
+    plant.health = max(0, plant.health - HEALTH_LOSS);
+  } else {
+    plant.health = min(100, plant.health + HEALTH_GAIN);
+  }
+}
+
+// Adds growth progress to a healthy, watered plant and moves it to the next stage at 100
+function updatePlantGrowth(plant) {
+  if (!canPlantGrow(plant)) {
+    return;
+  }
+
+  let growth = GROWTH_RATE;
+  if (plant.isFertilized) {
+    growth = GROWTH_RATE * FERTILIZER_MULTIPLIER;
+  }
+
+  plant.growthProgress = plant.growthProgress + growth;
+
+  if (plant.growthProgress >= 100) {
+    plant.growthStage = plant.growthStage + 1;
+    plant.growthProgress = 0;
+    plant.isFertilized = false;
+
+    let spot = getSpotById(plant.spotId);
+    let size = PLANT_SIZES[spot.area];
+    showFeedback("Now " + GROWTH_STAGES[plant.growthStage].name.toLowerCase() + "!", spot.x, spot.y - size.height / 2);
+  }
+}
+
+// A plant can grow if it isn't fully grown, isn't thirsty and is healthy enough
+function canPlantGrow(plant) {
+  if (plant.growthStage >= GROWTH_STAGES.length - 1) {
+    return false;
+  }
+
+  if (plant.waterLevel < THIRSTY_LEVEL) {
+    return false;
+  }
+
+  return plant.health >= MIN_HEALTH_TO_GROW;
+}
+
+// Returns "Wilting", "Thirsty" or "Healthy" depending on the plant's health and water level
+function getPlantStatus(plant) {
+  if (plant.health < WILTING_HEALTH) {
+    return "Wilting";
+  } else if (plant.waterLevel < THIRSTY_LEVEL) {
+    return "Thirsty";
+  } else {
+    return "Healthy";
+  }
 }
 
 
@@ -988,9 +1129,15 @@ function drawPlantDetails() {
 
   fill(COLORS.oliveDark);
   textAlign(LEFT, TOP);
-  text("Water: " + plant.waterLevel + "% (needs " + data.wateringNeed + ")", detailsArea.x, detailsArea.y + 266);
-  text("Growth: " + plant.growthStage, detailsArea.x, detailsArea.y + 286);
-  text("Health: " + plant.health + "%", detailsArea.x, detailsArea.y + 306);
+  // Fully grown plants don't show a growth percentage
+  let growthText = GROWTH_STAGES[plant.growthStage].name;
+  if (plant.growthStage < GROWTH_STAGES.length - 1) {
+    growthText = growthText + " (" + floor(plant.growthProgress) + "% to next stage)";
+  }
+
+  text("Water: " + round(plant.waterLevel) + "% (needs " + data.wateringNeed + ")", detailsArea.x, detailsArea.y + 266);
+  text("Growth: " + growthText, detailsArea.x, detailsArea.y + 286);
+  text("Health: " + round(plant.health) + "% (" + getPlantStatus(plant) + ")", detailsArea.x, detailsArea.y + 306);
   text("Location: " + location, detailsArea.x, detailsArea.y + 326);
 
   // The first button says "Place" for a plant in storage and "Move" for one already in the greenhouse
@@ -1210,7 +1357,7 @@ function mouseMoved() {
   }
 }
 
-// Escape clears the selected plant and puts away the tool; on the Collection screen, the left and right arrow keys move the selection between plants
+// Esc clears the selected plant and puts away the tool; on the Collection screen, the left and right arrow keys move the selection between plants
 function keyPressed() {
   if (key === "Escape") {
     selectedPlantIndex = -1;
