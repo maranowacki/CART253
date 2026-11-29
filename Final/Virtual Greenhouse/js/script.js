@@ -39,7 +39,8 @@ let images = {
   background: null,
   plants: { seedlings: {}, growing: {}, mature: {} },
   tools: {},
-  coin: null
+  coin: null,
+  logo: null
 };
 
 // The three growth stages: the name shown to the player, the image folder, and how big to draw the plant compared to fully grown
@@ -97,7 +98,12 @@ const sidebar = { x: 964, y: 0, width: GAME_WIDTH - 964, height: GAME_HEIGHT };
 const NAV_BUTTON_WIDTH = 236;
 const NAV_BUTTON_HEIGHT = 54;
 const NAV_BUTTON_GAP = 16;
-const NAV_FIRST_BUTTON_Y = 150;
+const NAV_FIRST_BUTTON_Y = 192;
+
+// Size and position of the logo at the top of the sidebar, and the height of the coin count under it
+const LOGO_SIZE = 132;
+const LOGO_Y = 10;
+const COINS_Y = 162;
 
 // Sidebar buttons and the screen each one opens; position and size are set in setupNavButtons()
 let navButtons = [
@@ -118,15 +124,15 @@ const SPOT_HEIGHT = 72;
 
 // Places where plants can go; x is the center and y is where the bottom of the pot sits
 let placementSpots = [
-  { id: "upper-shelf-1", area: "shelf", x: 246, y: 338 },
-  { id: "upper-shelf-2", area: "shelf", x: 360, y: 338 },
-  { id: "lower-shelf-1", area: "shelf", x: 240, y: 474 },
-  { id: "lower-shelf-2", area: "shelf", x: 360, y: 474 },
-  { id: "table-1", area: "table", x: 631, y: 435 },
-  { id: "table-2", area: "table", x: 746, y: 435 },
-  { id: "floor-1", area: "floor", x: 505, y: 547 },
-  { id: "floor-2", area: "floor", x: 367, y: 639 },
-  { id: "floor-3", area: "floor", x: 772, y: 694 }
+  { id: "upper-shelf-1", area: "shelf", x: 249, y: 332 },
+  { id: "upper-shelf-2", area: "shelf", x: 364, y: 332 },
+  { id: "lower-shelf-1", area: "shelf", x: 245, y: 470 },
+  { id: "lower-shelf-2", area: "shelf", x: 364, y: 470 },
+  { id: "table-1", area: "table", x: 640, y: 430 },
+  { id: "table-2", area: "table", x: 756, y: 430 },
+  { id: "floor-1", area: "floor", x: 512, y: 545 },
+  { id: "floor-2", area: "floor", x: 371, y: 636 },
+  { id: "floor-3", area: "floor", x: 783, y: 694 }
 ];
 
 // The plants the player owns; each one is an object made by addPlantToCollection()
@@ -188,8 +194,8 @@ const TOOL_BUTTON_WIDTH = 108;
 const TOOL_BUTTON_HEIGHT = 112;
 const TOOL_BUTTON_GAP = 12;
 const TOOL_COLUMNS = 2;
-const TOOLS_TITLE_Y = 400;
-const TOOL_FIRST_BUTTON_Y = 424;
+const TOOLS_TITLE_Y = 440;
+const TOOL_FIRST_BUTTON_Y = 462;
 
 // Size of the box that explains a tool while the mouse is over its button
 const TOOLTIP_WIDTH = 280;
@@ -257,7 +263,7 @@ async function loadImageOrNull(path) {
   }
 }
 
-// Loads the background, every plant's image for each growth stage, every tool's image and the coin
+// Loads the background, every plant's image for each growth stage, every tool's image, the coin and the logo
 async function loadAssets() {
   images.background = await loadImageOrNull("assets/backgrounds/greenhouse.png");
 
@@ -276,6 +282,7 @@ async function loadAssets() {
   }
 
   images.coin = await loadImageOrNull("assets/ui/coin.png");
+  images.logo = await loadImageOrNull("assets/ui/logo.png");
 }
 
 
@@ -1003,7 +1010,7 @@ function isShopItemUnavailable(item) {
 
 // Interface Stuff
 
-// Draws the sidebar background, the title and the buttons
+// Draws the sidebar background, the logo, the coins, the menu buttons and the tools
 function drawSidebar() {
   noStroke();
   fill(COLORS.softWhite);
@@ -1013,11 +1020,16 @@ function drawSidebar() {
   strokeWeight(OUTLINE_WEIGHT * 2);
   line(sidebar.x, sidebar.y, sidebar.x, sidebar.y + sidebar.height);
 
-  noStroke();
-  fill(COLORS.oliveDark);
-  textSize(TEXT_SIZE_TITLE);
-  textAlign(CENTER, CENTER);
-  text("Virtual\nGreenhouse", sidebar.x + sidebar.width / 2, 62);
+  // The logo, or the game's name as text if the logo image is missing
+  if (images.logo) {
+    drawImageFitted(images.logo, sidebar.x + (sidebar.width - LOGO_SIZE) / 2, LOGO_Y, LOGO_SIZE, LOGO_SIZE);
+  } else {
+    noStroke();
+    fill(COLORS.oliveDark);
+    textSize(TEXT_SIZE_TITLE);
+    textAlign(CENTER, CENTER);
+    text("Virtual\nGreenhouse", sidebar.x + sidebar.width / 2, LOGO_Y + LOGO_SIZE / 2);
+  }
 
   drawCoins();
 
@@ -1038,7 +1050,7 @@ function drawSidebar() {
   }
 }
 
-// Draws the coin picture (or a plain yellow circle if it's missing) and the player's coin count, centered under the title
+// Draws the coin picture (or a plain yellow circle if it's missing) and the player's coin count, centered under the logo
 function drawCoins() {
   let label = coins + " coins";
   let coinSize = 28;
@@ -1046,7 +1058,7 @@ function drawCoins() {
   textSize(TEXT_SIZE_BODY);
   let totalWidth = coinSize + 8 + textWidth(label);
   let startX = sidebar.x + (sidebar.width - totalWidth) / 2;
-  let centerY = 118;
+  let centerY = COINS_Y;
 
   if (images.coin) {
     drawImageFitted(images.coin, startX, centerY - coinSize / 2, coinSize, coinSize);
