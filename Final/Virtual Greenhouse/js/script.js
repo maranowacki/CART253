@@ -38,7 +38,8 @@ const OUTLINE_WEIGHT = 4;
 let images = {
   background: null,
   plants: { seedlings: {}, growing: {}, mature: {} },
-  tools: {}
+  tools: {},
+  coin: null
 };
 
 // The three growth stages: the name shown to the player, the image folder, and how big to draw the plant compared to fully grown
@@ -83,7 +84,7 @@ const PLANT_SIZES = {
   floor: { width: 120, height: 130 }
 };
 
-// Current screen: "greenhouse", "shop", "collection" or "inventory"
+// Current screen: "greenhouse", "shop" or "collection"
 let currentScreen = "greenhouse";
 
 // Area on the left where the greenhouse painting is drawn
@@ -102,14 +103,13 @@ const NAV_FIRST_BUTTON_Y = 150;
 let navButtons = [
   { label: "Greenhouse", screen: "greenhouse" },
   { label: "Shop", screen: "shop" },
-  { label: "Collection", screen: "collection" },
-  { label: "Inventory", screen: "inventory" }
+  { label: "Collection", screen: "collection" }
 ];
 
 // Index of the button under the mouse, or -1 for none
 let hoveredNavButton = -1;
 
-// Position and size of the panel used by the Shop, Collection and Inventory screens
+// Position and size of the panel used by the Shop and Collection screens
 const menuPanel = { x: 102, y: 110, width: 760, height: 500 };
 
 // Size of the dashed pot outline drawn on each empty spot
@@ -188,8 +188,12 @@ const TOOL_BUTTON_WIDTH = 108;
 const TOOL_BUTTON_HEIGHT = 112;
 const TOOL_BUTTON_GAP = 12;
 const TOOL_COLUMNS = 2;
-const TOOLS_TITLE_Y = 448;
-const TOOL_FIRST_BUTTON_Y = 472;
+const TOOLS_TITLE_Y = 400;
+const TOOL_FIRST_BUTTON_Y = 424;
+
+// Size of the box that explains a tool while the mouse is over its button
+const TOOLTIP_WIDTH = 280;
+const TOOLTIP_HEIGHT = 104;
 
 // Size of the tool picture that follows the mouse while a tool is in use
 const TOOL_CURSOR_SIZE = 50;
@@ -222,6 +226,24 @@ const MIN_HEALTH_TO_GROW = 50;
 const GROWTH_RATE = 0.5;
 const FERTILIZER_MULTIPLIER = 2;
 
+// The player's coins, how many they start with, and how many they earn for care and for a plant growing a stage
+let coins = 100;
+const CARE_REWARD = 2;
+const GROWTH_REWARD = 10;
+
+// Every plant for sale, built from the plant list in setupShopItems()
+let shopItems = [];
+
+// Index of the shop card under the mouse, or -1 for none
+let hoveredShopIndex = -1;
+
+// Size and layout of the shop cards, in a grid of 4 columns
+const SHOP_CARD_WIDTH = 120;
+const SHOP_CARD_HEIGHT = 130;
+const SHOP_CARD_GAP = 16;
+const SHOP_COLUMNS = 4;
+const SHOP_FIRST_ROW_Y = 220;
+
 
 // Asset Loading
 
@@ -235,7 +257,7 @@ async function loadImageOrNull(path) {
   }
 }
 
-// Loads the background, every plant's image for each growth stage, and every tool's image
+// Loads the background, every plant's image for each growth stage, every tool's image and the coin
 async function loadAssets() {
   images.background = await loadImageOrNull("assets/backgrounds/greenhouse.png");
 
@@ -252,6 +274,8 @@ async function loadAssets() {
     let key = gardeningTools[i].key;
     images.tools[key] = await loadImageOrNull("assets/tools/" + key + ".png");
   }
+
+  images.coin = await loadImageOrNull("assets/ui/coin.png");
 }
 
 
@@ -267,6 +291,7 @@ async function setup() {
   updateGameScale();
   setupNavButtons();
   setupToolButtons();
+  setupShopItems();
   giveStarterPlants();
 }
 
@@ -307,6 +332,23 @@ function setupToolButtons() {
   }
 }
 
+// Builds the shop list: every plant (sold as a seedling) with its card position
+function setupShopItems() {
+  let gridWidth = SHOP_COLUMNS * SHOP_CARD_WIDTH + (SHOP_COLUMNS - 1) * SHOP_CARD_GAP;
+  let startX = menuPanel.x + (menuPanel.width - gridWidth) / 2;
+
+  for (let i = 0; i < plantDatabase.length; i++) {
+    let plant = plantDatabase[i];
+    shopItems.push({
+      key: plant.key,
+      name: plant.name,
+      cost: plant.cost,
+      x: startX + (i % SHOP_COLUMNS) * (SHOP_CARD_WIDTH + SHOP_CARD_GAP),
+      y: SHOP_FIRST_ROW_Y + floor(i / SHOP_COLUMNS) * (SHOP_CARD_HEIGHT + SHOP_CARD_GAP)
+    });
+  }
+}
+
 // Adds each starter plant to the collection
 function giveStarterPlants() {
   for (let i = 0; i < STARTER_PLANTS.length; i++) {
@@ -329,7 +371,9 @@ function draw() {
 
   drawGreenhouse();
   drawCurrentScreen();
+  drawFeedback();
   drawSidebar();
+  drawToolTooltip();
 
   pop();
 }
@@ -340,8 +384,6 @@ function drawCurrentScreen() {
     drawShop();
   } else if (currentScreen === "collection") {
     drawCollection();
-  } else if (currentScreen === "inventory") {
-    drawInventory();
   }
 }
 
@@ -363,26 +405,24 @@ function drawGreenhouse() {
     return;
   }
 
+  // Explain what to do while moving a plant or using a tool
   if (selectedPlantIndex !== -1) {
-    // Moving or placing a plant: label the plant and explain what to do
-    drawPlantLabel(selectedPlantIndex);
     drawPlacementHint();
   } else if (selectedTool !== "") {
-    // Using a tool: label the plant under the mouse so you can see its health and water
-    if (hoveredSpotIndex !== -1) {
-      let hoveredPlant = getPlantAtSpot(placementSpots[hoveredSpotIndex].id);
-      if (hoveredPlant !== -1) {
-        drawPlantLabel(hoveredPlant);
-      }
-    }
     drawToolHint();
+  }
+
+  // Show the status of the plant under the mouse
+  if (hoveredSpotIndex !== -1) {
+    let hoveredPlant = getPlantAtSpot(placementSpots[hoveredSpotIndex].id);
+    if (hoveredPlant !== -1) {
+      drawPlantLabel(hoveredPlant);
+    }
   }
 
   if (selectedTool !== "") {
     drawToolCursor();
   }
-
-  drawFeedback();
 }
 
 // Draws an outline on every empty spot; the lines get thicker while a plant is selected so you can see where it can go
@@ -455,10 +495,11 @@ function drawPlantLabel(plantIndex) {
 
   let data = getPlantData(plant.plantKey);
   let size = PLANT_SIZES[spot.area];
+  let plantHeight = size.height * GROWTH_STAGES[plant.growthStage].sizeScale; // young plants are drawn shorter
   let labelWidth = 180;
   let labelHeight = 46;
   let labelX = spot.x - labelWidth / 2;
-  let labelY = spot.y - size.height - labelHeight - 6;
+  let labelY = spot.y - plantHeight - labelHeight - 6;
 
   stroke(COLORS.cream);
   strokeWeight(OUTLINE_WEIGHT);
@@ -615,18 +656,23 @@ function drawImageGrounded(img, centerX, baseY, maxWidth, maxHeight) {
   image(img, centerX - size.width / 2, baseY - size.height, size.width, size.height);
 }
 
-// Draws a cream box labeled with the name of a missing image file
+// Draws a cream box labeled "Missing image"; big boxes also show the file name (the console always lists it)
 function drawMissingAsset(fileName, x, y, w, h) {
   stroke(COLORS.golden);
-  strokeWeight(OUTLINE_WEIGHT);
+  strokeWeight(2);
   fill(COLORS.cream);
-  rect(x, y, w, h);
+  rect(x, y, w, h, 6);
+
+  let label = "Missing image";
+  if (w >= 200) {
+    label = "Missing image: " + fileName;
+  }
 
   noStroke();
   fill(COLORS.oliveDark);
   textAlign(CENTER, CENTER);
-  textSize(TEXT_SIZE_BODY);
-  text("Missing image:\n" + fileName, x + w / 2, y + h / 2);
+  textSize(TEXT_SIZE_SMALL);
+  text(label, x + 4, y + 4, w - 8, h - 8);
 }
 
 // Draws an owned plant standing at (centerX, baseY) using the image for its growth stage, smaller while it's young,
@@ -754,12 +800,17 @@ function selectTool(toolKey) {
   }
 }
 
-// Uses the selected tool on a placed plant and shows what happened above it
+// Uses the selected tool on a placed plant, pays coins if it helped, and shows what happened above it
 function useTool(toolKey, plantIndex) {
   let plant = ownedPlants[plantIndex];
   let spot = getSpotById(plant.spotId);
   let size = PLANT_SIZES[spot.area];
   let message = "";
+
+  // Remember the plant's state so we can tell whether the tool helped
+  let oldWater = plant.waterLevel;
+  let oldHealth = plant.health;
+  let wasFertilized = plant.isFertilized;
 
   if (toolKey === "watering_can") {
     message = waterPlant(plant);
@@ -769,6 +820,12 @@ function useTool(toolKey, plantIndex) {
     message = digUpPlant(plant);
   } else if (toolKey === "fertilizer") {
     message = fertilizePlant(plant);
+  }
+
+  // Helping a plant earns coins; the shovel and "Already..." results don't
+  if (plant.waterLevel > oldWater || plant.health > oldHealth || plant.isFertilized !== wasFertilized) {
+    coins = coins + CARE_REWARD;
+    message = message + "  +" + CARE_REWARD + " coins";
   }
 
   showFeedback(message, spot.x, spot.y - size.height / 2);
@@ -861,7 +918,7 @@ function updatePlantHealth(plant) {
   }
 }
 
-// Adds growth progress to a healthy, watered plant and moves it to the next stage at 100
+// Adds growth progress to a healthy, watered plant and moves it to the next stage at 100, paying GROWTH_REWARD coins
 function updatePlantGrowth(plant) {
   if (!canPlantGrow(plant)) {
     return;
@@ -879,9 +936,14 @@ function updatePlantGrowth(plant) {
     plant.growthProgress = 0;
     plant.isFertilized = false;
 
-    let spot = getSpotById(plant.spotId);
-    let size = PLANT_SIZES[spot.area];
-    showFeedback("Now " + GROWTH_STAGES[plant.growthStage].name.toLowerCase() + "!", spot.x, spot.y - size.height / 2);
+    coins = coins + GROWTH_REWARD;
+
+    // Only show the message if the greenhouse is on screen, so it doesn't pop up over a menu
+    if (currentScreen === "greenhouse") {
+      let spot = getSpotById(plant.spotId);
+      let size = PLANT_SIZES[spot.area];
+      showFeedback("Now " + GROWTH_STAGES[plant.growthStage].name.toLowerCase() + "!  +" + GROWTH_REWARD + " coins", spot.x, spot.y - size.height / 2);
+    }
   }
 }
 
@@ -910,6 +972,35 @@ function getPlantStatus(plant) {
 }
 
 
+// Shop
+
+// Buys a seedling of a plant if the player has enough coins and a free collection slot; returns the message to show
+function buyPlant(plantKey) {
+  let data = getPlantData(plantKey);
+
+  if (coins < data.cost) {
+    return "Not enough coins";
+  }
+
+  if (ownedPlants.length >= MAX_OWNED_PLANTS) {
+    return "Collection is full";
+  }
+
+  coins = coins - data.cost;
+  addPlantToCollection(plantKey);
+  return "Bought a " + data.name + " seedling!";
+}
+
+// Returns true if a shop item can't be bought right now (too expensive, or the collection is full)
+function isShopItemUnavailable(item) {
+  if (ownedPlants.length >= MAX_OWNED_PLANTS) {
+    return true;
+  }
+
+  return coins < item.cost;
+}
+
+
 // Interface Stuff
 
 // Draws the sidebar background, the title and the buttons
@@ -926,7 +1017,9 @@ function drawSidebar() {
   fill(COLORS.oliveDark);
   textSize(TEXT_SIZE_TITLE);
   textAlign(CENTER, CENTER);
-  text("Virtual\nGreenhouse", sidebar.x + sidebar.width / 2, 72);
+  text("Virtual\nGreenhouse", sidebar.x + sidebar.width / 2, 62);
+
+  drawCoins();
 
   for (let i = 0; i < navButtons.length; i++) {
     let isActive = navButtons[i].screen === currentScreen;
@@ -943,6 +1036,31 @@ function drawSidebar() {
   for (let i = 0; i < gardeningTools.length; i++) {
     drawToolButton(i);
   }
+}
+
+// Draws the coin picture (or a plain yellow circle if it's missing) and the player's coin count, centered under the title
+function drawCoins() {
+  let label = coins + " coins";
+  let coinSize = 28;
+
+  textSize(TEXT_SIZE_BODY);
+  let totalWidth = coinSize + 8 + textWidth(label);
+  let startX = sidebar.x + (sidebar.width - totalWidth) / 2;
+  let centerY = 118;
+
+  if (images.coin) {
+    drawImageFitted(images.coin, startX, centerY - coinSize / 2, coinSize, coinSize);
+  } else {
+    stroke(COLORS.goldenDark);
+    strokeWeight(2);
+    fill(COLORS.mustard);
+    ellipse(startX + coinSize / 2, centerY, coinSize, coinSize);
+  }
+
+  noStroke();
+  fill(COLORS.oliveDark);
+  textAlign(LEFT, CENTER);
+  text(label, startX + coinSize + 8, centerY);
 }
 
 // Draws one tool button with its picture and name, outlined in yellow if in use or green if hovered
@@ -1018,9 +1136,56 @@ function drawMenuPanel(title, message) {
   }
 }
 
-// Shows the Shop panel
+// Shows the Shop panel: a card for every plant for sale
 function drawShop() {
-  drawMenuPanel("Plant Shop", "The shop is currently in progress");
+  drawMenuPanel("Plant Shop", "");
+
+  for (let i = 0; i < shopItems.length; i++) {
+    drawShopCard(i);
+  }
+
+  noStroke();
+  fill(COLORS.olive);
+  textAlign(CENTER, CENTER);
+  textSize(TEXT_SIZE_SMALL);
+  text("New plants arrive as seedlings in your Collection.", menuPanel.x + menuPanel.width / 2, menuPanel.y + menuPanel.height - 40);
+}
+
+// Draws one shop card with its picture, name and price; items that can't be bought are faded
+function drawShopCard(index) {
+  let item = shopItems[index];
+
+  if (index === hoveredShopIndex) {
+    stroke(COLORS.grass);
+  } else {
+    stroke(COLORS.cream);
+  }
+
+  strokeWeight(OUTLINE_WEIGHT);
+  fill(COLORS.cream);
+  rect(item.x, item.y, SHOP_CARD_WIDTH, SHOP_CARD_HEIGHT, 14);
+
+  // Each card shows the seedling picture, since that's what you buy
+  let img = images.plants.seedlings[item.key];
+
+  if (img) {
+    drawImageFitted(img, item.x + 14, item.y + 10, SHOP_CARD_WIDTH - 28, 76);
+  } else {
+    drawMissingAsset("seedlings/" + item.key + ".png", item.x + 10, item.y + 10, SHOP_CARD_WIDTH - 20, 76);
+  }
+
+  noStroke();
+  fill(COLORS.oliveDark);
+  textAlign(CENTER, CENTER);
+  textSize(TEXT_SIZE_SMALL);
+  text(item.name, item.x + SHOP_CARD_WIDTH / 2, item.y + 98);
+  fill(COLORS.goldenDark);
+  text(item.cost + " coins", item.x + SHOP_CARD_WIDTH / 2, item.y + 116);
+
+  if (isShopItemUnavailable(item)) {
+    fill(COLORS.highlight);
+    rect(item.x, item.y, SHOP_CARD_WIDTH, SHOP_CARD_HEIGHT, 14);
+  }
 }
 
 // Shows the Collection panel: plant cards on the left and the selected plant's details on the right
@@ -1151,33 +1316,34 @@ function drawPlantDetails() {
   drawButton(removeButton, false, isRemoveHovered);
 }
 
-// Shows the Inventory panel: each tool's picture, name and what it does
-function drawInventory() {
-  drawMenuPanel("Inventory", "");
-
-  for (let i = 0; i < gardeningTools.length; i++) {
-    let tool = gardeningTools[i];
-    let rowY = menuPanel.y + 100 + i * 95;
-    let img = images.tools[tool.key];
-
-    if (img) {
-      drawImageFitted(img, menuPanel.x + 50, rowY, 70, 70);
-    }
-
-    noStroke();
-    fill(COLORS.oliveDark);
-    textAlign(LEFT, CENTER);
-    textSize(TEXT_SIZE_BUTTON);
-    text(tool.name, menuPanel.x + 145, rowY + 18);
-
-    fill(COLORS.olive);
-    textSize(TEXT_SIZE_SMALL);
-    text(tool.description, menuPanel.x + 145, rowY + 48);
+// While the mouse is over a tool button, shows the tool's name and what it does in a box to the left of it
+function drawToolTooltip() {
+  if (hoveredToolIndex === -1) {
+    return;
   }
 
+  let tool = gardeningTools[hoveredToolIndex];
+  let boxX = sidebar.x - TOOLTIP_WIDTH - 12;
+  let boxY = tool.y;
+
+  stroke(COLORS.cream);
+  strokeWeight(OUTLINE_WEIGHT);
+  fill(COLORS.softWhite);
+  rect(boxX, boxY, TOOLTIP_WIDTH, TOOLTIP_HEIGHT, 14);
+
+  noStroke();
+  fill(COLORS.oliveDark);
+  textAlign(LEFT, TOP);
+  textSize(TEXT_SIZE_BODY);
+  text(tool.name, boxX + 16, boxY + 12);
+
+  // Description wrapped in a box; push() and pop() keep the line spacing from affecting other text
+  push();
   fill(COLORS.olive);
-  textAlign(CENTER, CENTER);
-  text("Click a tool in the sidebar to use it in the greenhouse.", menuPanel.x + menuPanel.width / 2, menuPanel.y + menuPanel.height - 28);
+  textSize(TEXT_SIZE_SMALL);
+  textLeading(18);
+  text(tool.description, boxX + 16, boxY + 38, TOOLTIP_WIDTH - 32, TOOLTIP_HEIGHT - 44);
+  pop();
 }
 
 
@@ -1233,6 +1399,7 @@ function mousePressed() {
 
     if (isMouseInside(button.x, button.y, button.width, button.height)) {
       currentScreen = button.screen;
+      feedback.startTime = -1; // don't carry a message over to the new screen
       return;
     }
   }
@@ -1250,6 +1417,21 @@ function mousePressed() {
     handleCollectionClick();
   } else if (currentScreen === "greenhouse") {
     handleGreenhouseClick();
+  } else if (currentScreen === "shop") {
+    handleShopClick();
+  }
+}
+
+// Tries to buy the clicked plant and shows the result above its card
+function handleShopClick() {
+  for (let i = 0; i < shopItems.length; i++) {
+    let item = shopItems[i];
+
+    if (isMouseInside(item.x, item.y, SHOP_CARD_WIDTH, SHOP_CARD_HEIGHT)) {
+      let message = buyPlant(item.key);
+      showFeedback(message, item.x + SHOP_CARD_WIDTH / 2, item.y - 4);
+      return;
+    }
   }
 }
 
@@ -1276,7 +1458,7 @@ function handleCollectionClick() {
   }
 }
 
-// Uses the tool on a clicked plant; otherwise selects a clicked plant, puts the selected plant on a clicked empty spot, or clears the selection
+// Uses the tool on a clicked plant; otherwise picks up a clicked plant to move it, puts it down on a clicked empty spot, or cancels the move
 function handleGreenhouseClick() {
   let spotIndex = getSpotIndexUnderMouse();
 
@@ -1291,7 +1473,7 @@ function handleGreenhouseClick() {
     return;
   }
 
-  // Clicking anywhere that isn't a spot clears the selection
+  // Clicking anywhere that isn't a spot cancels the move
   if (spotIndex === -1) {
     selectedPlantIndex = -1;
     return;
@@ -1301,7 +1483,7 @@ function handleGreenhouseClick() {
   let plantIndex = getPlantAtSpot(spot.id);
 
   if (plantIndex !== -1) {
-    // Clicking a plant selects it, or clears the selection if it was already selected
+    // Clicking a plant picks it up to move it, or puts it back if it was already picked up
     if (plantIndex === selectedPlantIndex) {
       selectedPlantIndex = -1;
     } else {
@@ -1314,11 +1496,12 @@ function handleGreenhouseClick() {
   }
 }
 
-// Records which button, tool, plant card or spot the mouse is over when the mouse moves
+// Records which button, tool, card or spot the mouse is over when the mouse moves
 function mouseMoved() {
   hoveredNavButton = -1;
   hoveredToolIndex = -1;
   hoveredCardIndex = -1;
+  hoveredShopIndex = -1;
   hoveredSpotIndex = -1;
   isPlaceHovered = false;
   isRemoveHovered = false;
@@ -1354,6 +1537,14 @@ function mouseMoved() {
     }
   } else if (currentScreen === "greenhouse") {
     hoveredSpotIndex = getSpotIndexUnderMouse();
+  } else if (currentScreen === "shop") {
+    for (let i = 0; i < shopItems.length; i++) {
+      let item = shopItems[i];
+
+      if (isMouseInside(item.x, item.y, SHOP_CARD_WIDTH, SHOP_CARD_HEIGHT)) {
+        hoveredShopIndex = i;
+      }
+    }
   }
 }
 
