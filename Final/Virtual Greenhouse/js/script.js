@@ -233,7 +233,7 @@ const GROWTH_RATE = 0.5;
 const FERTILIZER_MULTIPLIER = 2;
 
 // The player's coins, how many they start with, and how many they earn for care and for a plant growing a stage
-let coins = 100;
+let coins = 0;
 const CARE_REWARD = 2;
 const GROWTH_REWARD = 10;
 
