@@ -3,3 +3,5 @@
 </div>
 
 <br>
+
+<h2 align="center">$\color{black}{\textsf{Final Journal Entry}}$</h2>
