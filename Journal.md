@@ -5,3 +5,5 @@
 <br>
 
 <h2 align="center">$\color{black}{\textsf{Final Journal Entry}}$</h2>
+
+$\color{black}{\small\textsf{Text will go here. Visit later on to see my journal entry for My Virtual Greenhouse}}$
