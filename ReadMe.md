@@ -4,7 +4,7 @@
 
 <br>
 
-<h2 align="center">$\color{black}{\textsf{View My Virtual Greenhouse}}$</h2>
+<h2 align="center">$\color{black}{\textsf{View My Final Virtual Greenhouse}}$</h2>
 
 <div align="center">
 
