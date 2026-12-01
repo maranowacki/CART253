@@ -4,7 +4,7 @@
 
 <br>
 
-<h2 align="center">View My Virtual Greenhouse</h2>
+<h2 align="center">$\color{black}{\textsf{View My Virtual Greenhouse}}$</h2>
 
 <p align="center">
   <a href="https://maranowacki.github.io/CART253/Final/Virtual%20Greenhouse/">
@@ -22,7 +22,7 @@
 
 <br>
 
-<h2 align="center">Final Journal</h2>
+<h2 align="center">$\color{black}{\textsf{Final Journal}}$</h2>
 
 <p align="center">
   <a href="https://github.com/maranowacki/CART253/blob/main/JournalWIP.md">
