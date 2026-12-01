@@ -12,7 +12,7 @@
   </a>
   &nbsp;&nbsp;
   <a href="https://github.com/maranowacki/CART253/blob/main/Final/Virtual%20Greenhouse/js/script.js">
-    <img src="js.png" width="40" alt="View My Code">
+    <img src="java.png" width="40" alt="View My Code">
   </a>
 </p>
 
@@ -26,6 +26,6 @@
 
 <p align="center">
   <a href="https://github.com/maranowacki/CART253/blob/main/JournalWIP.md">
-    <img src="journal.png" alt="Final Journal">
+    <img src="journal.png" width="40" alt="Final Journal">
   </a>
 </p>
