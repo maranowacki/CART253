@@ -18,6 +18,8 @@
 
 <div align="center">
   <img src="Greenhouse.png" width="600" alt="Virtual Greenhouse screenshot">
+  <br>
+  $\color{black}{\small\textsf{A cozy virtual greenhouse where you can plant, water, and watch your plants grow.}}$
 </div>
 
 <br>
@@ -25,7 +27,7 @@
 <h2 align="center">$\color{black}{\textsf{Final Journal}}$</h2>
 
 <p align="center">
-  <a href="https://github.com/maranowacki/CART253/blob/main/Journal.md">
+  <a href="https://github.com/maranowacki/CART253/blob/main/JournalWIP.md">
     <img src="journal.png" width="40" alt="Final Journal">
   </a>
 </p>
