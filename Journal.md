@@ -1,3 +1,5 @@
-Final Project Journal: 
+<div align="center">
+  <img src="GothicJournal" width="800" alt="Journal Banner">
+</div>
 
-COMING SOON
+<br>
