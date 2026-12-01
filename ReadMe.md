@@ -25,7 +25,7 @@
 <h2 align="center">$\color{black}{\textsf{Final Journal}}$</h2>
 
 <p align="center">
-  <a href="https://github.com/maranowacki/CART253/blob/main/JournalWIP.md](https://github.com/maranowacki/CART253/blob/main/JournalWIP.md">
+  <a href="https://github.com/maranowacki/CART253/blob/main/Journal.md">
     <img src="journal.png" width="40" alt="Final Journal">
   </a>
 </p>
