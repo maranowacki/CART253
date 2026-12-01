@@ -6,6 +6,12 @@
 
 <h2 align="center">$\color{black}{\textsf{View My Virtual Greenhouse}}$</h2>
 
+<div align="center">
+
+$\color{black}{\small\textsf{Click the play button to view online, click the JavaScript button to view the code.}}$
+
+</div>
+
 <p align="center">
   <a href="https://maranowacki.github.io/CART253/Final/Virtual%20Greenhouse/">
     <img src="play.png" width="40" alt="Play Online">
