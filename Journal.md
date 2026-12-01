@@ -8,6 +8,6 @@
 
 <div align="center">
 
-$\color{black}{\small\textsf{Text will go here. Visit later on to see my journal entry for My Virtual Greenhouse}}$
+$\color{black}{\small\textsf{Text will go here. Visit later on to see my journal entry for My Virtual Greenhouse!}}$
 
 </div>
